@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador FSM - Contador Síncrono de 3 Bits</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .pulse-active {
+            animation: pulse-glow 2s infinite;
+        }
+        @keyframes pulse-glow {
+            0%, 100% {
+                filter: drop-shadow(0 0 2px rgba(99, 102, 241, 0.6));
+            }
+            50% {
+                filter: drop-shadow(0 0 12px rgba(99, 102, 241, 1));
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-600/20 text-indigo-400 rounded-xl border border-indigo-500/30">
+                    <i data-lucide="cpu" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 via-sky-400 to-emerald-400 bg-clip-text text-transparent">
+                        Diseñador & Simulador de FSM
+                    </h1>
+                    <p class="text-xs text-slate-400">Contador Síncrono de 3 Bits (Secuencial 000-111)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Arquitectura de Moore
+                </span>
+                <span class="px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-medium">
+                    3 Flip-Flops
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 w-full flex-grow">
+        
+        <div class="lg:col-span-7 bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 md:p-6 flex flex-col items-center justify-between relative overflow-hidden backdrop-blur-sm">
+            <div class="absolute inset-0 bg-grid-white/[0.02] pointer-events-none"></div>
+            
+            <div class="w-full flex justify-between items-center z-10 mb-4">
+                <div>
+                    <h2 class="text-md font-semibold text-slate-200">Diagrama de Burbujas Interactivo</h2>
+                    <p class="text-xs text-slate-400">Haz clic en cualquier estado para forzar la transición manual</p>
+                </div>
+                <div class="flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                    <button id="btn-zoom-in" class="p-1 text-slate-400 hover:text-slate-200 hover:bg-slate-900 rounded"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
+                    <button id="btn-zoom-out" class="p-1 text-slate-400 hover:text-slate-200 hover:bg-slate-900 rounded"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+
+            <div class="w-full flex justify-center items-center overflow-auto py-4 z-10" style="min-height: 400px;">
+                <svg id="fsm-svg" width="480" height="420" viewBox="0 0 480 420" class="cursor-grab select-none">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748b" />
+                        </marker>
+                        <marker id="arrow-active" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#6366f1" />
+                        </marker>
+                        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur stdDeviation="6" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                        </filter>
+                    </defs>
+                    <g id="diagram-group">
+                        <g id="transitions-layer"></g>
+                        <g id="nodes-layer"></g>
+                    </g>
+                </svg>
+            </div>
+
+            <div class="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-4 mt-4 z-10 flex flex-wrap gap-4 items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <button id="btn-step" class="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold rounded-lg transition shadow-lg shadow-indigo-600/20">
+                        <i data-lucide="chevrons-right" class="w-4 h-4"></i>
+                        Pulsar CLK
+                    </button>
+                    <button id="btn-play" class="flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition">
+                        <i data-lucide="play" id="play-icon" class="w-4 h-4"></i>
+                        <span id="play-text">Auto</span>
+                    </button>
+                    <button id="btn-reset" class="p-2 text-slate-400 hover:text-rose-400 bg-slate-900 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/20 rounded-lg transition" title="Reiniciar a S0">
+                        <i data-lucide="rotate-ccw" class="w-4.5 h-4.5"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-slate-400 font-medium">Freq:</span>
+                    <input type="range" id="speed-slider" min="200" max="2000" step="100" value="1000" class="w-24 accent-indigo-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer">
+                    <span id="speed-label" class="text-xs code-font text-indigo-400 w-12 text-right">1.0s</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-sm">
+                <h3 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
+                    <i data-lucide="binary" class="w-4 h-4 text-sky-400"></i>
+                    Estado del Sistema Actual
+                </h3>
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block font-semibold uppercase tracking-wider">Estado</span>
+                        <span id="cur-state-lbl" class="text-xl font-bold code-font text-indigo-400">S0</span>
+                    </div>
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block font-semibold uppercase tracking-wider">Binario</span>
+                        <span id="cur-bin-lbl" class="text-xl font-bold code-font text-sky-400">000</span>
+                    </div>
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block font-semibold uppercase tracking-wider">Decimal</span>
+                        <span id="cur-dec-lbl" class="text-xl font-bold code-font text-emerald-400">0</span>
+                    </div>
+                </div>
+
+                <div class="bg-indigo-950/20 border border-indigo-900/40 rounded-xl p-3 text-xs flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        <span class="text-slate-400">Siguiente transición al flanco ($CLK \uparrow$):</span>
+                    </div>
+                    <span id="next-transition" class="code-font font-bold text-indigo-300">S0 → S1</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-sm flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+                        Analizador Lógico (Ondas)
+                    </h3>
+                    <span class="text-[10px] bg-slate-950 text-slate-400 px-2 py-0.5 border border-slate-800 rounded code-font">Historial de Pulsos</span>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3 overflow-hidden">
+                    <svg id="waves-svg" width="100%" height="160" viewBox="0 0 400 160" preserveAspectRatio="none">
+                        <g stroke="#1e293b" stroke-width="0.5" stroke-dasharray="2 2" id="wave-grid"></g>
+                        <g id="waves-paths"></g>
+                        <g id="wave-labels" class="text-[10px] code-font fill-slate-400 font-semibold"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-sm">
+                <h3 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
+                    <i data-lucide="table-properties" class="w-4 h-4 text-amber-400"></i>
+                    Tabla de Transición de Estados
+                </h3>
+                <div class="max-h-[220px] overflow-y-auto border border-slate-800 rounded-xl">
+                    <table class="w-full text-left text-xs text-slate-300 border-collapse">
+                        <thead class="bg-slate-950 text-slate-400 sticky top-0 border-b border-slate-800">
+                            <tr>
+                                <th class="p-2 pl-3">E. Actual</th>
+                                <th class="p-2 code-font">Q₂ Q₁ Q₀</th>
+                                <th class="p-2">E. Siguiente</th>
+                                <th class="p-2 code-font">Q₂* Q₁* Q₀*</th>
+                            </tr>
+                        </thead>
+                        <tbody id="state-table-body" class="divide-y divide-slate-800/40 bg-slate-900/20">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="border-t border-slate-900 bg-slate-950 text-center py-4 text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <span>Modelado FSM según estándares IEEE e industria digital.</span>
+            <div class="flex gap-4">
+                <a href="https://app.diagrams.net" target="_blank" class="hover:text-indigo-400 flex items-center gap-1 transition">
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                    Exportar a draw.io
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const STATES = [
+            { name: "S0", binary: "000", decimal: 0, x: 0, y: 0 },
+            { name: "S1", binary: "001", decimal: 1, x: 0, y: 0 },
+            { name: "S2", binary: "010", decimal: 2, x: 0, y: 0 },
+            { name: "S3", binary: "011", decimal: 3, x: 0, y: 0 },
+            { name: "S4", binary: "100", decimal: 4, x: 0, y: 0 },
+            { name: "S5", binary: "101", decimal: 5, x: 0, y: 0 },
+            { name: "S6", binary: "110", decimal: 6, x: 0, y: 0 },
+            { name: "S7", binary: "111", decimal: 7, x: 0, y: 0 }
+        ];
+
+        const cx = 240;
+        const cy = 210;
+        const radius = 145;
+        const nodeRadius = 26;
+
+        STATES.forEach((state, i) => {
+            const angle = -Math.PI / 2 + (i * Math.PI / 4);
+            state.x = cx + radius * Math.cos(angle);
+            state.y = cy + radius * Math.sin(angle);
+        });
+
+        let currentStateIdx = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        let speed = 1000;
+        let waveHistory = [];
+        const maxWaveHistory = 16;
+
+        for (let i = 0; i < maxWaveHistory; i++) {
+            waveHistory.push({ clk: i % 2, q2: 0, q1: 0, q0: 0 });
+        }
+
+        const nodesLayer = document.getElementById('nodes-layer');
+        const transitionsLayer = document.getElementById('transitions-layer');
+        const stateTableBody = document.getElementById('state-table-body');
+        const curStateLbl = document.getElementById('cur-state-lbl');
+        const curBinLbl = document.getElementById('cur-bin-lbl');
+        const curDecLbl = document.getElementById('cur-dec-lbl');
+        const nextTransitionLbl = document.getElementById('next-transition');
+        const btnStep = document.getElementById('btn-step');
+        const btnPlay = document.getElementById('btn-play');
+        const btnReset = document.getElementById('btn-reset');
+        const speedSlider = document.getElementById('speed-slider');
+        const speedLabel = document.getElementById('speed-label');
+        const playIcon = document.getElementById('play-icon');
+        const playText = document.getElementById('play-text');
+
+        function drawDiagram() {
+            nodesLayer.innerHTML = '';
+            transitionsLayer.innerHTML = '';
+
+            STATES.forEach((state, idx) => {
+                const nextState = STATES[(idx + 1) % 8];
+                const dx = nextState.x - state.x;
+                const dy = nextState.y - state.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const ux = dx / dist;
+                const uy = dy / dist;
+
+                const x1 = state.x + nodeRadius * ux;
+                const y1 = state.y + nodeRadius * uy;
+                const x2 = nextState.x - (nodeRadius + 4) * ux;
+                const y2 = nextState.y - (nodeRadius + 4) * uy;
+
+                const nx = -uy;
+                const ny = ux;
+                const bendDistance = 20;
+                const cxVal = (x1 + x2) / 2 + nx * bendDistance;
+                const cyVal = (y1 + y2) / 2 + ny * bendDistance;
+
+                const pathData = `M ${x1} ${y1} Q ${cxVal} ${cyVal} ${x2} ${y2}`;
+                const isActive = (idx === currentStateIdx);
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", pathData);
+                path.setAttribute("fill", "none");
+                path.setAttribute("stroke", isActive ? "#6366f1" : "#1e293b");
+                path.setAttribute("stroke-width", isActive ? "3" : "1.5");
+                path.setAttribute("marker-end", isActive ? "url(#arrow-active)" : "url(#arrow)");
+                if (isActive) {
+                    path.setAttribute("stroke-dasharray", "4 4");
+                    path.style.animation = "dash 30s linear infinite";
+                }
+                transitionsLayer.appendChild(path);
+
+                const textX = (x1 + x2) / 2 + nx * (bendDistance + 12);
+                const textY = (y1 + y2) / 2 + ny * (bendDistance + 12);
+                const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                txt.setAttribute("x", textX);
+                txt.setAttribute("y", textY);
+                txt.setAttribute("fill", isActive ? "#818cf8" : "#475569");
+                txt.setAttribute("font-size", "8");
+                txt.setAttribute("font-weight", "bold");
+                txt.setAttribute("text-anchor", "middle");
+                txt.classList.add("code-font");
+                txt.textContent = "↑CLK";
+                transitionsLayer.appendChild(txt);
+            });
+
+            STATES.forEach((state, idx) => {
+                const isActive = (idx === currentStateIdx);
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                g.setAttribute("class", "cursor-pointer transition-transform duration-200 hover:scale-105");
+                g.addEventListener('click', () => selectState(idx));
+
+                if (isActive) {
+                    const glowCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    glowCircle.setAttribute("cx", state.x);
+                    glowCircle.setAttribute("cy", state.y);
+                    glowCircle.setAttribute("r", nodeRadius + 3);
+                    glowCircle.setAttribute("fill", "none");
+                    glowCircle.setAttribute("stroke", "#6366f1");
+                    glowCircle.setAttribute("stroke-width", "2");
+                    glowCircle.setAttribute("filter", "url(#glow)");
+                    glowCircle.setAttribute("class", "pulse-active");
+                    g.appendChild(glowCircle);
+                }
+
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", state.x);
+                circle.setAttribute("cy", state.y);
+                circle.setAttribute("r", nodeRadius);
+                circle.setAttribute("fill", isActive ? "#1e1b4b" : "#0f172a");
+                circle.setAttribute("stroke", isActive ? "#6366f1" : "#334155");
+                circle.setAttribute("stroke-width", isActive ? "2.5" : "1.5");
+                g.appendChild(circle);
+
+                const textName = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                textName.setAttribute("x", state.x);
+                textName.setAttribute("y", state.y - 3);
+                textName.setAttribute("fill", isActive ? "#e2e8f0" : "#94a3b8");
+                textName.setAttribute("font-size", "11");
+                textName.setAttribute("font-weight", "bold");
+                textName.setAttribute("text-anchor", "middle");
+                textName.textContent = state.name;
+                g.appendChild(textName);
+
+                const textBin = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                textBin.setAttribute("x", state.x);
+                textBin.setAttribute("y", state.y + 11);
+                textBin.setAttribute("fill", isActive ? "#38bdf8" : "#64748b");
+                textBin.setAttribute("font-size", "9");
+                textBin.setAttribute("font-weight", "semibold");
+                textBin.setAttribute("text-anchor", "middle");
+                textBin.classList.add("code-font");
+                textBin.textContent = state.binary;
+                g.appendChild(textBin);
+
+                nodesLayer.appendChild(g);
+            });
+        }
+
+        function renderTable() {
+            stateTableBody.innerHTML = '';
+            STATES.forEach((state, idx) => {
+                const nextState = STATES[(idx + 1) % 8];
+                const isActive = (idx === currentStateIdx);
+                const tr = document.createElement('tr');
+                tr.className = `transition-colors duration-200 ${isActive ? 'bg-indigo-600/10 text-indigo-200 font-semibold' : 'hover:bg-slate-900/40 text-slate-400'}`;
+                const bullet = isActive ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-400 mr-2 animate-ping"></span>' : '';
+                
+                tr.innerHTML = `
+                    <td class="p-2.5 pl-3 flex items-center">${bullet}${state.name}</td>
+                    <td class="p-2.5 code-font">${state.binary.split('').join(' ')}</td>
+                    <td class="p-2.5">${nextState.name}</td>
+                    <td class="p-2.5 code-font text-sky-400/80">${nextState.binary.split('').join(' ')}</td>
+                `;
+                tr.addEventListener('click', () => selectState(idx));
+                tr.classList.add('cursor-pointer');
+                stateTableBody.appendChild(tr);
+            });
+        }
+
+        function drawWaves() {
+            const width = 400;
+            const height = 160;
+            const tracks = [
+                { label: "CLK", data: waveHistory.map(h => h.clk) },
+                { label: "Q₂", data: waveHistory.map(h => h.q2) },
+                { label: "Q₁", data: waveHistory.map(h => h.q1) },
+                { label: "Q₀", data: waveHistory.map(h => h.q0) }
+            ];
+
+            const gridGroup = document.getElementById('wave-grid');
+            const pathsGroup = document.getElementById('waves-paths');
+            const labelsGroup = document.getElementById('wave-labels');
+
+            gridGroup.innerHTML = '';
+            pathsGroup.innerHTML = '';
+            labelsGroup.innerHTML = '';
+
+            const stepX = (width - 40) / maxWaveHistory;
+            const trackHeight = 30;
+
+            for (let i = 0; i <= maxWaveHistory; i++) {
+                const x = 35 + i * stepX;
+                const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                line.setAttribute("x1", x);
+                line.setAttribute("y1", 10);
+                line.setAttribute("x2", x);
+                line.setAttribute("y2", height - 10);
+                gridGroup.appendChild(line);
+            }
+
+            tracks.forEach((track, tIdx) => {
+                const yOffset = 15 + tIdx * trackHeight;
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", 8);
+                text.setAttribute("y", yOffset + 12);
+                text.textContent = track.label;
+                labelsGroup.appendChild(text);
+
+                const refLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                refLine.setAttribute("x1", 35);
+                refLine.setAttribute("y1", yOffset + 20);
+                refLine.setAttribute("x2", width - 5);
+                refLine.setAttribute("y2", yOffset + 20);
+                refLine.setAttribute("stroke", "#1e293b");
+                refLine.setAttribute("stroke-width", "1");
+                gridGroup.appendChild(refLine);
+
+                let pathD = "";
+                const amp = 15;
+
+                track.data.forEach((val, dIdx) => {
+                    const x = 35 + dIdx * stepX;
+                    const nextX = 35 + (dIdx + 1) * stepX;
+                    const y = yOffset + 20 - (val * amp);
+
+                    if (dIdx === 0) {
+                        pathD += `M ${x} ${y}`;
+                    } else {
+                        const prevY = yOffset + 20 - (track.data[dIdx - 1] * amp);
+                        if (prevY !== y) {
+                            pathD += ` L ${x} ${y}`;
+                        }
+                    }
+                    pathD += ` L ${nextX} ${y}`;
+                });
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", pathD);
+                path.setAttribute("fill", "none");
+                
+                let strokeColor = "#38bdf8";
+                if (track.label === "CLK") strokeColor = "#f59e0b";
+                else if (track.label === "Q₂") strokeColor = "#818cf8";
+                else if (track.label === "Q₁") strokeColor = "#a78bfa";
+
+                path.setAttribute("stroke", strokeColor);
+                path.setAttribute("stroke-width", "1.75");
+                pathsGroup.appendChild(path);
+            });
+        }
+
+        function triggerClockPulse() {
+            const binStr = STATES[currentStateIdx].binary;
+            const q2 = parseInt(binStr[0]);
+            const q1 = parseInt(binStr[1]);
+            const q0 = parseInt(binStr[2]);
+
+            waveHistory.shift();
+            waveHistory.push({ clk: 0, q2, q1, q0 });
+
+            currentStateIdx = (currentStateIdx + 1) % 8;
+
+            const nextBinStr = STATES[currentStateIdx].binary;
+            const nq2 = parseInt(nextBinStr[0]);
+            const nq1 = parseInt(nextBinStr[1]);
+            const nq0 = parseInt(nextBinStr[2]);
+
+            waveHistory.shift();
+            waveHistory.push({ clk: 1, q2: nq2, q1: nq1, q0: nq0 });
+
+            updateUI();
+        }
+
+        function selectState(idx) {
+            currentStateIdx = idx;
+            const binStr = STATES[currentStateIdx].binary;
+            const q2 = parseInt(binStr[0]);
+            const q1 = parseInt(binStr[1]);
+            const q0 = parseInt(binStr[2]);
+
+            waveHistory.shift();
+            waveHistory.push({ clk: 0, q2, q1, q0 });
+            waveHistory.shift();
+            waveHistory.push({ clk: 1, q2, q1, q0 });
+
+            updateUI();
+        }
+
+        function updateUI() {
+            const curState = STATES[currentStateIdx];
+            const nextState = STATES[(currentStateIdx + 1) % 8];
+
+            curStateLbl.textContent = curState.name;
+            curBinLbl.textContent = curState.binary;
+            curDecLbl.textContent = curState.decimal;
+
+            nextTransitionLbl.innerHTML = `
+                <span class="code-font text-indigo-400 font-bold">${curState.name} (${curState.binary})</span> 
+                <span class="mx-1 text-slate-500">→</span> 
+                <span class="code-font text-emerald-400 font-bold">${nextState.name} (${nextState.binary})</span>
+            `;
+
+            drawDiagram();
+            renderTable();
+            drawWaves();
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                playIcon.setAttribute("data-lucide", "pause");
+                playText.textContent = "Pausa";
+                btnPlay.classList.add("bg-indigo-950", "text-indigo-300", "border-indigo-500/30");
+                playInterval = setInterval(triggerClockPulse, speed);
+            } else {
+                playIcon.setAttribute("data-lucide", "play");
+                playText.textContent = "Auto";
+                btnPlay.classList.remove("bg-indigo-950", "text-indigo-300", "border-indigo-500/30");
+                clearInterval(playInterval);
+            }
+            lucide.createIcons();
+        }
+
+        function updateSpeed() {
+            speed = speedSlider.value;
+            speedLabel.textContent = `${(speed / 1000).toFixed(1)}s`;
+            if (isPlaying) {
+                clearInterval(playInterval);
+                playInterval = setInterval(triggerClockPulse, speed);
+            }
+        }
+
+        function resetSimulation() {
+            if (isPlaying) togglePlay();
+            currentStateIdx = 0;
+            waveHistory = [];
+            for (let i = 0; i < maxWaveHistory; i++) {
+                waveHistory.push({ clk: i % 2, q2: 0, q1: 0, q0: 0 });
+            }
+            updateUI();
+        }
+
+        let zoom = 1.0;
+        const svgGroup = document.getElementById('diagram-group');
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+            zoom = Math.min(zoom + 0.1, 1.5);
+            svgGroup.setAttribute("transform", `scale(${zoom})`);
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+            zoom = Math.max(zoom - 0.1, 0.7);
+            svgGroup.setAttribute("transform", `scale(${zoom})`);
+        });
+
+        btnStep.addEventListener('click', () => {
+            if (isPlaying) togglePlay();
+            triggerClockPulse();
+        });
+        btnPlay.addEventListener('click', togglePlay);
+        btnReset.addEventListener('click', resetSimulation);
+        speedSlider.addEventListener('input', updateSpeed);
+
+        lucide.createIcons();
+        updateUI();
+    </script>
+    <style>
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -1000;
+            }
+        }
+    </style>
+</body>
+</html>
